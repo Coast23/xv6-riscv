@@ -424,14 +424,14 @@ kwait(uint64 addr)
 }
 
 // Per-CPU process scheduler.
-// Each CPU calls scheduler() after setting itself up.
+// Each CPU calls scheduler_original() after setting itself up.
 // Scheduler never returns.  It loops, doing:
 //  - choose a process to run.
 //  - swtch to start running that process.
 //  - eventually that process transfers control
 //    via swtch back to the scheduler.
 void
-scheduler(void)
+scheduler_past(void)
 {
   printk("[boot] hart %d entering scheduler\n", cpuid());
   struct proc *p;
@@ -473,6 +473,68 @@ scheduler(void)
       asm volatile("wfi");
     }
   }
+}
+
+// 严格优先级调度器：priority 数值越小优先级越高。
+// 同优先级的进程在本 CPU 上轮转；scheduler() 永不返回。
+void scheduler(void){
+    struct proc *p;
+    struct cpu *c = mycpu();
+    int start = 0;
+
+    printk("[boot] hart %d entering my priority scheduler\n", cpuid());
+    c->proc = 0;
+
+    for(;;){
+        intr_on();
+        intr_off();
+
+        struct proc *best = 0;
+        int best_index = -1;
+        int best_priority = NPRIO;
+        int best_pid = 0;
+
+        // 从上次选中位置的下一个进程开始扫描，一次只持有一个 p->lock。
+        // 同优先级时保留先遇到的进程，成功调度后推进 start，从而实现轮转。
+        for(int i = 0; i < NPROC; i++){
+            int index = (start + i) % NPROC;
+            p = &proc[index];
+            acquire(&p->lock);
+            if(p->state == RUNNABLE && p->priority < best_priority){
+                best = p;
+                best_index = index;
+                best_priority = p->priority;
+                best_pid = p->pid;
+            }
+            release(&p->lock);
+        }
+
+        if(best == 0){
+            // 没有可运行的进程，等待下一次中断。
+            asm volatile("wfi");
+            continue;
+        }
+
+        // 扫描期间候选进程可能已被其他 CPU 选走，或者优先级发生了变化，
+          // 因此重新获取它的锁并复核状态、PID 和优先级。
+        acquire(&best->lock);
+        if(best->state != RUNNABLE || best->pid != best_pid || best->priority != best_priority){
+            release(&best->lock);
+            continue;
+        }
+
+        best->state = RUNNING;
+        c->proc = best;
+        swtch(&c->context, &best->context);
+
+        // 返回调度器时不要重新打开中断。
+        mycpu()->intena = 0;
+
+        // 进程在切回调度器之前已经修改了自己的状态。
+        c->proc = 0;
+        start = (best_index + 1) % NPROC;
+        release(&best->lock);
+    }
 }
 
 // Switch to scheduler.  Must hold only p->lock
