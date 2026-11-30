@@ -160,7 +160,8 @@ UPROGS=\
 	$U/_test_deadlock\
 	$U/_test_vmprint\
 	$U/_cowtest\
-	$U/_cowmeasure
+	$U/_cowmeasure\
+	$U/_priotest
 
 fs.img: mkfs/mkfs README $(UPROGS)
 	mkfs/mkfs fs.img README $(UPROGS)
