@@ -30,3 +30,5 @@
 #define SYS_rwtest_wait_writer 29
 #define SYS_deadlocktest 30
 #define SYS_vmprint 31
+#define SYS_setprio 32
+#define SYS_getprio 33

@@ -35,6 +35,8 @@ int rwtest_reset(void);
 int rwtest_wait_writer(void);
 int deadlocktest(int, int);
 int vmprint(void);
+int setprio(int, int);
+int getprio(int);
 
 // ulib.c
 int stat(const char *, struct stat *);

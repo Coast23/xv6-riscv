@@ -186,3 +186,20 @@ uint64 sys_vmprint(void){
     vmprint(p->pagetable);
     return 0;
 }
+
+uint64 sys_setprio(void){
+    int pid;
+    int priority;
+
+    argint(0, &pid);
+    argint(1, &priority);
+    if(priority < 0 || priority >= NPRIO) return -1;
+    return ksetprio(pid, priority);
+}
+
+uint64 sys_getprio(void){
+    int pid;
+
+    argint(0, &pid);
+    return kgetprio(pid);
+}

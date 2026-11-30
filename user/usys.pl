@@ -52,3 +52,5 @@ entry("rwtest_reset");
 entry("rwtest_wait_writer");
 entry("deadlocktest");
 entry("vmprint");
+entry("setprio");
+entry("getprio");

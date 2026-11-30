@@ -95,6 +95,8 @@ void            proc_freepagetable(pagetable_t, uint64);
 int             kkill(int);
 int             killed(struct proc*);
 void            setkilled(struct proc*);
+int             ksetprio(int, int);
+int             kgetprio(int);
 struct cpu*     mycpu(void);
 struct proc*    myproc();
 void            procinit(void);

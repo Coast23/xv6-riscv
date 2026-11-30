@@ -112,6 +112,8 @@ extern uint64 sys_rwtest_reset(void);
 extern uint64 sys_rwtest_wait_writer(void);
 extern uint64 sys_deadlocktest(void);
 extern uint64 sys_vmprint(void);
+extern uint64 sys_setprio(void);
+extern uint64 sys_getprio(void);
 
 // An array mapping syscall numbers from syscall.h
 // to the function that handles the system call.
@@ -148,6 +150,8 @@ static uint64 (*syscalls[])(void) = {
   [SYS_rwtest_wait_writer] = sys_rwtest_wait_writer,
   [SYS_deadlocktest] = sys_deadlocktest,
   [SYS_vmprint] = sys_vmprint,
+  [SYS_setprio] = sys_setprio,
+  [SYS_getprio] = sys_getprio,
   // clang-format on
 };
 
@@ -184,6 +188,8 @@ static char *sysnames[] = {
   [SYS_rwtest_wait_writer] = "rwtest_wait_writer",
   [SYS_deadlocktest] = "deadlocktest",
   [SYS_vmprint] = "vmprint",
+  [SYS_setprio] = "setprio",
+  [SYS_getprio] = "getprio",
 };
 
 void

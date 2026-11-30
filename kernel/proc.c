@@ -124,6 +124,7 @@ allocproc(void)
 found:
   p->pid = allocpid();
   p->state = USED;
+  p->priority = DEFPRIO;
 
   // Allocate a trapframe page.
   if ((p->trapframe = (struct trapframe *)kalloc()) == 0) {
@@ -645,6 +646,49 @@ killed(struct proc *p)
   k = p->killed;
   release(&p->lock);
   return k;
+}
+
+// Return the process with the given pid with its lock held.
+// A pid of 0 means the calling process.  Returns 0 if not found.
+static struct proc *findproc_locked(int pid){
+    struct proc *p;
+
+    if(pid == 0){
+        p = myproc();
+        if(p == 0) return 0;
+        acquire(&p->lock);
+        return p;
+    }
+
+    for(p = proc; p < &proc[NPROC]; p++){
+        acquire(&p->lock);
+        if(p->state != UNUSED && p->pid == pid) return p;
+        release(&p->lock);
+    }
+    return 0;
+}
+
+// Set the scheduling priority of the process with the given pid.
+// A pid of 0 means the calling process.
+int ksetprio(int pid, int priority){
+    struct proc *p = findproc_locked(pid);
+
+    if(p == 0) return -1;
+    p->priority = priority;
+    release(&p->lock);
+    return 0;
+}
+
+// Get the scheduling priority of the process with the given pid.
+// A pid of 0 means the calling process.
+int kgetprio(int pid){
+    struct proc *p = findproc_locked(pid);
+    int priority;
+
+    if(p == 0) return -1;
+    priority = p->priority;
+    release(&p->lock);
+    return priority;
 }
 
 // Copy to either a user address, or kernel address,
