@@ -503,6 +503,31 @@ void mlfq_tick(struct proc *p){
     release(&p->lock);
 }
 
+// 每个全局 tick 采样 RUNNABLE 进程；连续等待足够久就提升一级。
+void mlfq_sample(void){
+    struct proc *p;
+
+    for(p = proc; p < &proc[NPROC]; p++){
+        acquire(&p->lock);
+        if(p->state == RUNNABLE){
+            if(p->wait_ticks < MLFQ_WAIT)
+                p->wait_ticks++;
+
+            if(p->wait_ticks >= MLFQ_WAIT){
+                if(p->queue_level > 0){
+                    p->queue_level--;
+                    p->ticks_in_queue = 0;
+                }
+                p->wait_ticks = 0;
+            }
+        }
+        else{
+            p->wait_ticks = 0;
+        }
+        release(&p->lock);
+    }
+}
+
 // 调度器：默认按 priority 严格优先级；定义 SCHED_MLFQ 时按 queue_level 调度。
 // 同一调度键的进程在本 CPU 上轮转；scheduler() 永不返回。
 void scheduler(void){

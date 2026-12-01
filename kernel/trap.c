@@ -179,6 +179,11 @@ clockintr()
     ticks++;
     wakeup(&ticks);
     release(&tickslock);
+
+#ifdef SCHED_MLFQ
+    // 释放 tickslock 后再扫描进程表，避免锁嵌套。
+    mlfq_sample();
+#endif
   }
 
   // ask for the next timer interrupt. this also clears
