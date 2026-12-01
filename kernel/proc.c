@@ -18,6 +18,17 @@ struct spinlock pid_lock;
 extern void forkret(void);
 static void freeproc(struct proc *p);
 
+// 默认按 priority 调度；make SCHED_MLFQ=1 时按 MLFQ 队列调度。
+#ifdef SCHED_MLFQ
+#define SCHED_KEY(p) ((p)->queue_level)
+#define SCHED_KEY_MAX NQUEUE
+#else
+#define SCHED_KEY(p) ((p)->priority)
+#define SCHED_KEY_MAX NPRIO
+#endif
+
+static int mlfq_quantum[NQUEUE] = {5, 5, 10, 20};
+
 extern char trampoline[]; // trampoline.S
 
 // helps ensure that wakeups of wait()ing
@@ -125,6 +136,10 @@ found:
   p->pid = allocpid();
   p->state = USED;
   p->priority = DEFPRIO;
+  p->queue_level = 0;
+  p->ticks_in_queue = 0;
+  p->total_ticks = 0;
+  p->wait_ticks = 0;
 
   // Allocate a trapframe page.
   if ((p->trapframe = (struct trapframe *)kalloc()) == 0) {
@@ -475,14 +490,31 @@ scheduler_past(void)
   }
 }
 
-// 严格优先级调度器：priority 数值越小优先级越高。
-// 同优先级的进程在本 CPU 上轮转；scheduler() 永不返回。
+// 用满当前队列额度就降一级。
+void mlfq_tick(struct proc *p){
+    acquire(&p->lock);
+    p->ticks_in_queue++;
+    p->total_ticks++;
+    if(p->ticks_in_queue >= mlfq_quantum[p->queue_level]){
+        if(p->queue_level < NQUEUE - 1)
+            p->queue_level++;
+        p->ticks_in_queue = 0;
+    }
+    release(&p->lock);
+}
+
+// 调度器：默认按 priority 严格优先级；定义 SCHED_MLFQ 时按 queue_level 调度。
+// 同一调度键的进程在本 CPU 上轮转；scheduler() 永不返回。
 void scheduler(void){
     struct proc *p;
     struct cpu *c = mycpu();
     int start = 0;
 
+#ifdef SCHED_MLFQ
+    printk("[boot] hart %d entering my mlfq scheduler\n", cpuid());
+#else
     printk("[boot] hart %d entering my priority scheduler\n", cpuid());
+#endif
     c->proc = 0;
 
     for(;;){
@@ -491,19 +523,19 @@ void scheduler(void){
 
         struct proc *best = 0;
         int best_index = -1;
-        int best_priority = NPRIO;
+        int best_key = SCHED_KEY_MAX;
         int best_pid = 0;
 
         // 从上次选中位置的下一个进程开始扫描，一次只持有一个 p->lock。
-        // 同优先级时保留先遇到的进程，成功调度后推进 start，从而实现轮转。
+        // 同一调度键时保留先遇到的进程，成功调度后推进 start，从而实现轮转。
         for(int i = 0; i < NPROC; i++){
             int index = (start + i) % NPROC;
             p = &proc[index];
             acquire(&p->lock);
-            if(p->state == RUNNABLE && p->priority < best_priority){
+            if(p->state == RUNNABLE && SCHED_KEY(p) < best_key){
                 best = p;
                 best_index = index;
-                best_priority = p->priority;
+                best_key = SCHED_KEY(p);
                 best_pid = p->pid;
             }
             release(&p->lock);
@@ -515,13 +547,17 @@ void scheduler(void){
             continue;
         }
 
-        // 扫描期间候选进程可能已被其他 CPU 选走，或者优先级发生了变化，
-          // 因此重新获取它的锁并复核状态、PID 和优先级。
+        // 扫描期间候选进程可能已被其他 CPU 选走，或者调度键发生了变化，
+        // 因此重新获取它的锁并复核状态、PID 和调度键。
         acquire(&best->lock);
-        if(best->state != RUNNABLE || best->pid != best_pid || best->priority != best_priority){
+        if(best->state != RUNNABLE || best->pid != best_pid || SCHED_KEY(best) != best_key){
             release(&best->lock);
             continue;
         }
+
+#ifdef SCHED_MLFQ
+        best->wait_ticks = 0;
+#endif
 
         best->state = RUNNING;
         c->proc = best;

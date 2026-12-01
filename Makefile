@@ -69,6 +69,12 @@ CFLAGS = -Wall -Werror -Wno-unknown-attributes -O -fno-omit-frame-pointer -ggdb 
 CFLAGS += $(DETFLAGS)
 CFLAGS += -march=rv64gc
 CFLAGS += -std=gnu99
+
+# MLFQ 实验：make SCHED_MLFQ=1；切换编译模式前先 make clean。
+ifeq ($(SCHED_MLFQ),1)
+CFLAGS += -DSCHED_MLFQ
+endif
+
 CFLAGS += -MD
 CFLAGS += -mcmodel=medany
 CFLAGS += -ffreestanding
@@ -162,7 +168,8 @@ UPROGS=\
 	$U/_cowtest\
 	$U/_cowmeasure\
 	$U/_priotest\
-	$U/_schedtest
+	$U/_schedtest\
+	$U/_mlfqtest
 
 fs.img: mkfs/mkfs README $(UPROGS)
 	mkfs/mkfs fs.img README $(UPROGS)

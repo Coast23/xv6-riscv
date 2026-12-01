@@ -89,6 +89,10 @@ struct proc {
   int xstate;           // Exit status to be returned to parent's wait
   int pid;              // Process ID
   int priority;         // Scheduling priority (0 is highest)
+  int queue_level;      // MLFQ queue level (0 is highest)
+  int ticks_in_queue;   // MLFQ ticks used in the current queue
+  int total_ticks;      // MLFQ total ticks used
+  int wait_ticks;       // MLFQ consecutive RUNNABLE samples
 
   // wait_lock must be held when using this:
   struct proc *parent; // Parent process

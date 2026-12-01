@@ -115,6 +115,7 @@ static void test_fork_default(void){
 
     check("fork child uses default 15", priority == 15);
     check("fork child exits cleanly", status == 0);
+    printf("\n");
 }
 
 static void test_other(void){
@@ -167,6 +168,7 @@ static void test_other(void){
 
     check("other process sees priority 3", priority == 3);
     check("other process exits cleanly", status == 0);
+    printf("\n");
 }
 
 static void test_high_sleep(void){
@@ -237,6 +239,7 @@ static void test_high_sleep(void){
     check("high sleep: child ran while parent slept",
         child_start >= begin && child_end <= end);
     check("high sleep: child exits cleanly", status == 0);
+    printf("\n");
 }
 
 static void rr_child(int index, int gate, int progress){
@@ -333,6 +336,7 @@ static void test_many_rr(void){
     check("many rr: all children completed", ok);
     check("many rr: every child made progress", distinct == RR_WORKERS);
     check("many rr: equal priorities interleave", first_distinct >= 2);
+    printf("\n");
 }
 
 signed main(){

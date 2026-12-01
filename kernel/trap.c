@@ -167,6 +167,13 @@ kerneltrap()
 void
 clockintr()
 {
+#ifdef SCHED_MLFQ
+  struct proc *p = mycpu()->proc;
+
+  // MLFQ 模式下为当前进程累计一个时间片 tick。
+  if(p != 0) mlfq_tick(p);
+#endif
+
   if (cpuid() == 0) {
     acquire(&tickslock);
     ticks++;

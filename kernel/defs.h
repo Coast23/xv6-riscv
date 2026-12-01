@@ -102,6 +102,7 @@ struct proc*    myproc();
 void            procinit(void);
 void            scheduler(void) __attribute__((noreturn));
 void            sched(void);
+void            mlfq_tick(struct proc *);
 void            sleep_prepare(void*);
 void            sleep(void);
 void            userinit(void);
