@@ -2,6 +2,12 @@
 #include "user/user.h"
 
 #define HOG_WORK 2000000000
+#define BURST_ROUNDS 10
+#define BURST_WORK 100000000
+#define BURST_SLEEP 2
+#define IO_ROUNDS 3
+#define IO_WORK 40000000
+#define IO_SLEEP 8
 #define STARVE_READY_TICKS 22
 #define STARVE_CHUNK 100000000
 #define STARVE_TAIL 200000000
@@ -30,6 +36,34 @@ static void hog(void){
 
     int end = uptime();
     printf("mlfqtest: hog start=%d end=%d elapsed=%d\n",
+        start, end, end - start);
+    exit(0);
+}
+
+static void burst(void){
+    int start = uptime();
+
+    for(int round = 0; round < BURST_ROUNDS; ++round){
+        spin(BURST_WORK);
+        pause(BURST_SLEEP);
+    }
+
+    int end = uptime();
+    printf("mlfqtest: burst start=%d end=%d elapsed=%d\n",
+        start, end, end - start);
+    exit(0);
+}
+
+static void io(void){
+    int start = uptime();
+
+    for(int round = 0; round < IO_ROUNDS; ++round){
+        pause(IO_SLEEP);
+        spin(IO_WORK);
+    }
+
+    int end = uptime();
+    printf("mlfqtest: io start=%d end=%d elapsed=%d\n",
         start, end, end - start);
     exit(0);
 }
@@ -117,9 +151,15 @@ signed main(int argc, char *argv[]){
     if(argc == 1 || (argc == 2 && strcmp(argv[1], "hog") == 0)){
         hog();
     }
+    if(argc == 2 && strcmp(argv[1], "burst") == 0){
+        burst();
+    }
+    if(argc == 2 && strcmp(argv[1], "io") == 0){
+        io();
+    }
     if(argc == 2 && strcmp(argv[1], "starve") == 0){
         starve();
     }
-    printf("usage: mlfqtest [hog|starve]\n");
+    printf("usage: mlfqtest [hog|burst|io|starve]\n");
     exit(1);
 }
