@@ -169,7 +169,8 @@ UPROGS=\
 	$U/_cowmeasure\
 	$U/_priotest\
 	$U/_schedtest\
-	$U/_mlfqtest
+	$U/_mlfqtest\
+	$U/_bigfile
 
 fs.img: mkfs/mkfs README $(UPROGS)
 	mkfs/mkfs fs.img README $(UPROGS)
