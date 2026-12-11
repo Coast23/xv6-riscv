@@ -491,34 +491,49 @@ static uint bmap(struct inode *ip, uint bn){
 
 // Truncate inode (discard contents).
 // Caller must hold ip->lock.
-void
-itrunc(struct inode *ip)
-{
-  int i, j;
-  struct buf *bp;
-  uint *a;
+void itrunc(struct inode *ip){
+    uint addr, *a, *a2;
+    struct buf *bp, *bp2;
 
-  for (i = 0; i < NDIRECT; i++) {
-    if (ip->addrs[i]) {
-      bfree(ip->dev, ip->addrs[i]);
-      ip->addrs[i] = 0;
+    for(uint i = 0; i < NDIRECT; ++i){
+        if(ip->addrs[i]){
+            bfree(ip->dev, ip->addrs[i]);
+            ip->addrs[i] = 0;
+        }
     }
-  }
 
-  if (ip->addrs[NDIRECT]) {
-    bp = bread(ip->dev, ip->addrs[NDIRECT]);
-    a = (uint *)bp->data;
-    for (j = 0; j < NINDIRECT; j++) {
-      if (a[j])
-        bfree(ip->dev, a[j]);
+    if(ip->addrs[NDIRECT]){
+        bp = bread(ip->dev, ip->addrs[NDIRECT]);
+        a = (uint *)bp->data;
+        for(uint i = 0; i < NINDIRECT; ++i){
+            if(a[i]) bfree(ip->dev, a[i]);
+        }
+        brelse(bp);
+        bfree(ip->dev, ip->addrs[NDIRECT]);
+        ip->addrs[NDIRECT] = 0;
     }
-    brelse(bp);
-    bfree(ip->dev, ip->addrs[NDIRECT]);
-    ip->addrs[NDIRECT] = 0;
-  }
 
-  ip->size = 0;
-  iupdate(ip);
+    if(ip->addrs[NDIRECT + 1]){
+        bp = bread(ip->dev, ip->addrs[NDIRECT + 1]);
+        a = (uint *)bp->data;
+        for(uint i = 0; i < NINDIRECT; ++i){
+            if((addr = a[i]) == 0) continue;
+
+            bp2 = bread(ip->dev, addr);
+            a2 = (uint *)bp2->data;
+            for(uint j = 0; j < NINDIRECT; ++j){
+                if(a2[j]) bfree(ip->dev, a2[j]);
+            }
+            brelse(bp2);
+            bfree(ip->dev, addr);
+        }
+        brelse(bp);
+        bfree(ip->dev, ip->addrs[NDIRECT + 1]);
+        ip->addrs[NDIRECT + 1] = 0;
+    }
+
+    ip->size = 0;
+    iupdate(ip);
 }
 
 // Copy stat information from inode.
