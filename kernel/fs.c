@@ -412,50 +412,81 @@ ireclaim(int dev)
 // The content (data) associated with each inode is stored
 // in blocks on the disk. The first NDIRECT block numbers
 // are listed in ip->addrs[].  The next NINDIRECT blocks are
-// listed in block ip->addrs[NDIRECT].
+// listed in block ip->addrs[NDIRECT]. The remaining NDOUBLE
+// blocks are mapped through the root at ip->addrs[NDIRECT + 1].
 
 // Return the disk block address of the nth block in inode ip.
 // If there is no such block, bmap allocates one.
 // returns 0 if out of disk space.
-static uint
-bmap(struct inode *ip, uint bn)
-{
-  uint addr, *a;
-  struct buf *bp;
+static uint bmap(struct inode *ip, uint bn){
+    uint addr, *a;
+    struct buf *bp;
 
-  if (bn < NDIRECT) {
-    if ((addr = ip->addrs[bn]) == 0) {
-      addr = balloc(ip->dev);
-      if (addr == 0)
-        return 0;
-      ip->addrs[bn] = addr;
-    }
-    return addr;
-  }
-  bn -= NDIRECT;
+    if(bn >= MAXFILE) panic("bmap: out of range");
 
-  if (bn < NINDIRECT) {
-    // Load indirect block, allocating if necessary.
-    if ((addr = ip->addrs[NDIRECT]) == 0) {
-      addr = balloc(ip->dev);
-      if (addr == 0)
-        return 0;
-      ip->addrs[NDIRECT] = addr;
+    if(bn < NDIRECT){
+        if((addr = ip->addrs[bn]) == 0){
+            addr = balloc(ip->dev);
+            if(addr == 0) return 0;
+            ip->addrs[bn] = addr;
+        }
+        return addr;
     }
+    bn -= NDIRECT;
+
+    if(bn < NINDIRECT){
+        if((addr = ip->addrs[NDIRECT]) == 0){
+            addr = balloc(ip->dev);
+            if(addr == 0) return 0;
+            ip->addrs[NDIRECT] = addr;
+        }
+        bp = bread(ip->dev, addr);
+        a = (uint *)bp->data;
+        if((addr = a[bn]) == 0){
+            addr = balloc(ip->dev);
+            if(addr){
+                a[bn] = addr;
+                log_write(bp);
+            }
+        }
+        brelse(bp);
+        return addr;
+    }
+    bn -= NINDIRECT;
+
+    uint i1 = bn / NINDIRECT;
+    uint i2 = bn % NINDIRECT;
+
+    if((addr = ip->addrs[NDIRECT + 1]) == 0){
+        addr = balloc(ip->dev);
+        if(addr == 0) return 0;
+        ip->addrs[NDIRECT + 1] = addr;
+    }
+
     bp = bread(ip->dev, addr);
     a = (uint *)bp->data;
-    if ((addr = a[bn]) == 0) {
-      addr = balloc(ip->dev);
-      if (addr) {
-        a[bn] = addr;
+    if((addr = a[i1]) == 0){
+        addr = balloc(ip->dev);
+        if(addr == 0){
+            brelse(bp);
+            return 0;
+        }
+        a[i1] = addr;
         log_write(bp);
-      }
+    }
+    brelse(bp);
+
+    bp = bread(ip->dev, addr);
+    a = (uint *)bp->data;
+    if((addr = a[i2]) == 0){
+        addr = balloc(ip->dev);
+        if(addr){
+            a[i2] = addr;
+            log_write(bp);
+        }
     }
     brelse(bp);
     return addr;
-  }
-
-  panic("bmap: out of range");
 }
 
 // Truncate inode (discard contents).
