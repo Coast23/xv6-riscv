@@ -32,3 +32,4 @@
 #define SYS_vmprint 31
 #define SYS_setprio 32
 #define SYS_getprio 33
+#define SYS_symlink 34

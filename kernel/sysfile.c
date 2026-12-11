@@ -182,6 +182,64 @@ bad:
   return -1;
 }
 
+uint64 sys_symlink(void){
+    char target[MAXPATH], path[MAXPATH], name[DIRSIZ];
+    struct inode *dp, *ip;
+    int target_len;
+
+    if((target_len = argstr(0, target, MAXPATH)) < 0 ||
+       argstr(1, path, MAXPATH) < 0)
+        return -1;
+
+    begin_op();
+    if((dp = nameiparent(path, name)) == 0){
+        end_op();
+        return -1;
+    }
+    ilock(dp);
+    if(dp->nlink == 0){
+        iunlockput(dp);
+        end_op();
+        return -1;
+    }
+
+    if((ip = dirlookup(dp, name, 0)) != 0){
+        iput(ip);
+        iunlockput(dp);
+        end_op();
+        return -1;
+    }
+
+    if((ip = ialloc(dp->dev, T_SYMLINK)) == 0){
+        iunlockput(dp);
+        end_op();
+        return -1;
+    }
+    ilock(ip);
+    ip->major = 0;
+    ip->minor = 0;
+    ip->nlink = 1;
+    iupdate(ip);
+
+    if(writei(ip, 0, (uint64)target, 0, target_len + 1) != target_len + 1)
+        goto fail;
+    if(dirlink(dp, name, ip->inum) < 0)
+        goto fail;
+
+    iunlockput(dp);
+    iunlockput(ip);
+    end_op();
+    return 0;
+
+fail:
+    ip->nlink = 0;
+    iupdate(ip);
+    iunlockput(ip);
+    iunlockput(dp);
+    end_op();
+    return -1;
+}
+
 // Is the directory dp empty except for "." and ".." ?
 static int
 isdirempty(struct inode *dp)
