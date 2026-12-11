@@ -16,6 +16,8 @@
 #include "file.h"
 #include "fcntl.h"
 
+#define MAXSYMLINKS 10
+
 // Fetch the nth word-sized system call argument as a file descriptor
 // and return both the descriptor and the corresponding struct file.
 static int
@@ -383,73 +385,75 @@ fail:
   return 0;
 }
 
-uint64
-sys_open(void)
-{
-  char path[MAXPATH];
-  int fd, omode;
-  struct file *f;
-  struct inode *ip;
-  int n;
+uint64 sys_open(void){
+    char path[MAXPATH], target[MAXPATH];
+    int fd, omode, n;
+    struct file *f;
+    struct inode *ip;
 
-  argint(1, &omode);
-  if ((n = argstr(0, path, MAXPATH)) < 0)
-    return -1;
+    argint(1, &omode);
+    if(argstr(0, path, MAXPATH) < 0) return -1;
 
-  begin_op();
+    begin_op();
 
-  if (omode & O_CREATE) {
-    ip = create(path, T_FILE, 0, 0);
-    if (ip == 0) {
-      end_op();
-      return -1;
+    if(omode & O_CREATE){
+        ip = create(path, T_FILE, 0, 0);
+        if(ip == 0) goto bad_noput;
     }
-  } else {
-    if ((ip = namei(path)) == 0) {
-      end_op();
-      return -1;
-    }
-    ilock(ip);
-    if (ip->type == T_DIR && omode != O_RDONLY) {
-      iunlockput(ip);
-      end_op();
-      return -1;
-    }
-  }
+    else{
+        int depth = 0;
 
-  if (ip->type == T_DEVICE && (ip->major < 0 || ip->major >= NDEV)) {
+        if((ip = namei(path)) == 0) goto bad_noput;
+        ilock(ip);
+
+        while(ip->type == T_SYMLINK){
+            if(depth >= MAXSYMLINKS) goto bad;
+            depth++;
+
+            if(ip->size == 0 || ip->size > MAXPATH) goto bad;
+            n = readi(ip, 0, (uint64)target, 0, ip->size);
+            if(n != (int)ip->size || target[ip->size - 1] != '\0') goto bad;
+
+            iunlockput(ip);
+            if((ip = namei(target)) == 0) goto bad_noput;
+            ilock(ip);
+        }
+
+        if(ip->type == T_DIR && omode != O_RDONLY) goto bad;
+    }
+
+    if(ip->type == T_DEVICE && (ip->major < 0 || ip->major >= NDEV))
+        goto bad;
+
+    if((f = filealloc()) == 0) goto bad;
+    if((fd = fdalloc(f)) < 0){
+        fileclose(f);
+        goto bad;
+    }
+
+    if(ip->type == T_DEVICE){
+        f->type = FD_DEVICE;
+        f->major = ip->major;
+    }
+    else{
+        f->type = FD_INODE;
+        f->off = 0;
+    }
+    f->ip = ip;
+    f->readable = !(omode & O_WRONLY);
+    f->writable = (omode & O_WRONLY) || (omode & O_RDWR);
+
+    if((omode & O_TRUNC) && ip->type == T_FILE) itrunc(ip);
+
+    iunlock(ip);
+    end_op();
+    return fd;
+
+bad:
     iunlockput(ip);
+bad_noput:
     end_op();
     return -1;
-  }
-
-  if ((f = filealloc()) == 0 || (fd = fdalloc(f)) < 0) {
-    if (f)
-      fileclose(f);
-    iunlockput(ip);
-    end_op();
-    return -1;
-  }
-
-  if (ip->type == T_DEVICE) {
-    f->type = FD_DEVICE;
-    f->major = ip->major;
-  } else {
-    f->type = FD_INODE;
-    f->off = 0;
-  }
-  f->ip = ip;
-  f->readable = !(omode & O_WRONLY);
-  f->writable = (omode & O_WRONLY) || (omode & O_RDWR);
-
-  if ((omode & O_TRUNC) && ip->type == T_FILE) {
-    itrunc(ip);
-  }
-
-  iunlock(ip);
-  end_op();
-
-  return fd;
 }
 
 uint64
