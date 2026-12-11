@@ -170,7 +170,8 @@ UPROGS=\
 	$U/_priotest\
 	$U/_schedtest\
 	$U/_mlfqtest\
-	$U/_bigfile
+	$U/_bigfile\
+	$U/_symlinktest
 
 fs.img: mkfs/mkfs README $(UPROGS)
 	mkfs/mkfs fs.img README $(UPROGS)
