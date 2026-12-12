@@ -171,7 +171,8 @@ UPROGS=\
 	$U/_schedtest\
 	$U/_mlfqtest\
 	$U/_bigfile\
-	$U/_symlinktest
+	$U/_symlinktest\
+	$U/_fsfull
 
 fs.img: mkfs/mkfs README $(UPROGS)
 	mkfs/mkfs fs.img README $(UPROGS)
